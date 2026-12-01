@@ -1,0 +1,113 @@
+name: Night shrine lantern encounter
+on:
+  push:
+    branches: [art/lantern-nightmare-closeup-20261201]
+    paths: [.github/workflows/lantern-nightmare-closeup.yml]
+permissions:
+  contents: write
+jobs:
+  illustrate:
+    if: github.run_attempt == 1 && github.event.before == 'b85d1c6c18d4b949a00e0d07d12375d4b8cbb035'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /tools/wan-style-pilot/image_gen.py
+            /art-delivery/
+          sparse-checkout-cone-mode: false
+      - name: Prepare private image transfer
+        run: |
+          set -eu
+          umask 077
+          mkdir -p art-delivery
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=PortraitInput -keyout "$RUNNER_TEMP/input.key" -out art-delivery/input.pem 2>/dev/null
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --sparse -- art-delivery/input.pem
+          git commit -m 'Prepare one-use portrait reference transfer'
+          git push origin HEAD:refs/heads/art/lantern-nightmare-closeup-20261201
+      - name: Prepare image tools and art direction
+        run: |
+          echo 'b4345cf835e5b593b97df6bb2b70bda493b8a97eee4cabbc99b2fa57dba9b448  tools/wan-style-pilot/image_gen.py' | sha256sum -c -
+          python3 -m venv "$RUNNER_TEMP/env"
+          "$RUNNER_TEMP/env/bin/python" -m pip --quiet install 'openai>=2,<3' pillow
+          cat > "$RUNNER_TEMP/recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEFzCCAn+gAwIBAgIUMDj/J2X09QTFHDWtuHc13Xc4XSgwDQYJKoZIhvcNAQEL
+          BQAwGzEZMBcGA1UEAwwQUG9ydHJhaXREZWxpdmVyeTAeFw0yNjEyMDExNTM1MjNa
+          Fw0yNjEyMDMxNTM1MjNaMBsxGTAXBgNVBAMMEFBvcnRyYWl0RGVsaXZlcnkwggGi
+          MA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQD0Mq/c1OSxMMfPywN1/nDEugIG
+          6GFq2JRfCw16SU8pt2YmMbY83u4hZbqJ+DdvOnwa+cDTCyvxdjWmOsBTvbV1DsQp
+          lAsmQFdfTVvRNhZHXWyxGZw0sZyaeHcMZhtk82EJnapdcHPQdL+1pwiPP+a1QAvg
+          kP2hUV90O7OUNM/rL1ddS2+8OW7pAc/h2WNW4A37wWhzvc8B/ysV3gtUeQm10fIC
+          +tAvtHsonkjJwvgMFUfNu07Si1TyQ/3yo2TAuNBbQPJfTfG27JsPAqzNWh2i2XOl
+          5u0+fkkh2u4X6N6ctxr56IvePImlp+5rGx3TWMTZWeQ1kO5YnZG6yUIrk12yuIVX
+          MwFiYx2qeC/wNPbASPFVNpK5Ds63k+NkChJfEpGkEam9JebrLm6OXr1z3jHlyXAC
+          fmuw0Uo97RXkQ0E3bTcVj+yhv77K9Ivqwi0Hou66D0dP/eiUadsCztegtycBMRfA
+          o4rGvnUYOSK3SYd+URf9dv9uTBm+9/AhZTFGySsCAwEAAaNTMFEwHQYDVR0OBBYE
+          FOJ/HMz/f0t9Q4mtqh1W7neHZSwoMB8GA1UdIwQYMBaAFOJ/HMz/f0t9Q4mtqh1W
+          7neHZSwoMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAJ6gnhI2
+          IIha1JztDHXQxplwD4VmE+7yyexJTMs3EJRJRtmP6AXeO+r+obXiOT7pDNCePUsA
+          8oyITptxFnDJEIkJ9jWE4THe04A70CpVluDOzFh2eKvuwi8EC3biwxtDT6ox8OPC
+          rKe+8ncrjdhitFw//9oYH0nWzVWY2+jY7XkaEZlioLPHUy0qLiMoZQJZHWrDWjJ9
+          61G8Lp4aw7zAcaWlEUBnK3LSny3ilTILR1C57fcU0rXRfhvnzvr+iHOSNQpNVplL
+          iYauK5M0q2ff22I7ZsyGOPM8xN9FFiStRfIU4y7XNBMSg1D3OAckP6Fdhkaoslfo
+          rfnFb78FQTxMmfocrrag8PCbXkjB8l0fJT2XsmeCVNbD2eg0Z+sBYvJ94YBIExSI
+          rSd9wXp5RAk+V7B0nf3ui0OHkv1BRXIhlnBzkIQrF3wOWxbpqMOFkYkVn7UjhHi6
+          7tA/2ANr0Br92VuGCgxCXKim8Y8LnmXvWxm5M+jXTqk954AQCFWY6Ji6Pg==
+          -----END CERTIFICATE-----
+          PEM
+          cat > "$RUNNER_TEMP/brief.txt" <<'BRIEF'
+          Use the first image as the sole visual identity and quality reference: the same adult woman in her late twenties, the same quietly magnetic face, dark bob with a long tied side lock, warm amber eyes, ivory cropped officer jacket over the asymmetrical black high-neck dress, red lining, and amber hexagonal brass lantern. Paint a new intimate story still in the dark-fantasy anime character art direction of Chaos Zero Nightmare. Keep the beauty and polish of the supplied portrait. The illustration has a vivid colored face, graceful drawn fingers and genuinely luminous brass and glass.
+          Frame vertically 2:3 from the top of the hair to just below the waist, a little headroom, her face a touch right of center in the upper third, substantially larger than in the input. We are a passing stranger at the same eye level. She has just raised the lamp close enough to recognize us. Shoulders turned away, head turned back toward us and level, making unmistakable eye contact, chin level, one corner of the mouth nearly smiling while a slight tension around the lower eyelids suggests she noticed something. Clean expressive anime draftsmanship, defined eyelids, light softly grazing the bridge of the nose, crescent amber irises and distinct catchlights, warm lived-in peach skin tones. Beautiful natural collarbone, a notch of light between the dark hair and far shoulder. Loose jacket sweeps behind her to the right in one simple arc, red lining glimpsed. No gratuitous clutter or jewelry.
+          Her near hand holds a slim metal lamp hoop at mid-chest far to the LEFT of her body without overlapping her chin. Focus on the choreography of the fingers: thumb and curled index support the ring, the remaining fingers soft and staggered; each anatomically legible from a normal gentle grip. The ring leads down by gravity to the entire lamp body, fully inside lower left of the frame. The bright amber flame makes small copper highlights on the finger pads and a soft honey bounce across her near cheek and lips. Show modest solid brass edges around the glass panes, old patina, one lucid glowing wick in clear glass. Only inside one angled dark glass pane an impossible needle-red reflection burns downward; a subtle, beautifully designed supernatural detail the viewer discovers after looking at her expression. Behind her: a near-black indigo shrine eave, one distant teal rainy light and quiet, dark negative space. No circles, portals, sun, moon disk, halos, rubble, text or oversized effects.
+          Draw the character and costume with the confident contours, crisp grouped hair locks, purposeful cool lavender two-step cel-shadows and elegant selective line art of a top Korean dark fantasy 2D game character encounter. Fine lashes and a precisely drawn sensual mouth. Use luminous colored shadow transitions sparingly on her cheeks and hands, richer glossy violet-black hair, crisp folded ivory fabric and a few very precise light accents on copper. Warm honey, deep midnight cobalt, claret red lining; never wash the face grey. Highest edge contrast at eyes and strongest warm-cool contrast on face and hand. Soft distant background. High-end mobile RPG splash artwork, as if the animation pauses at the instant she notices the player. Single full-bleed illustration. No interface or captions. The person is more striking than the effect.
+          BRIEF
+      - name: Receive the original character reference
+        run: |
+          set -eu
+          for i in {1..100}; do
+            git fetch --quiet --depth=1 origin refs/heads/art/lantern-nightmare-closeup-20261201
+            if git show FETCH_HEAD:art-delivery/identity.cms.b64 > "$RUNNER_TEMP/input.b64" 2>/dev/null; then break; fi
+            sleep 7
+          done
+          base64 -d "$RUNNER_TEMP/input.b64" > "$RUNNER_TEMP/input.cms"
+          openssl cms -decrypt -binary -inform DER -in "$RUNNER_TEMP/input.cms" -inkey "$RUNNER_TEMP/input.key" -recip art-delivery/input.pem -out "$RUNNER_TEMP/identity.jpg"
+          echo "da3b65cf1e07fda5caac7bff0affe957abe917b8c8dea90528f1b94abe25b664  $RUNNER_TEMP/identity.jpg" | sha256sum -c -
+      - name: Render one original portrait
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: https://api.openai.com/v1
+        run: |
+          set -eu
+          test -n "$OPENAI_API_KEY"
+          if ! "$RUNNER_TEMP/env/bin/python" tools/wan-style-pilot/image_gen.py edit --model gpt-image-2 --quality high --size 1024x1536 --n 1 --no-augment --image "$RUNNER_TEMP/identity.jpg" --prompt-file "$RUNNER_TEMP/brief.txt" --out "$RUNNER_TEMP/portrait.png" > "$RUNNER_TEMP/render.log" 2>&1; then
+            grep -Eo 'Error code: [0-9]{3}|insufficient_quota|invalid_api_key|rate_limit_exceeded|billing_hard_limit_reached|model_not_found|moderation_blocked|invalid_request_error|permission_denied|invalid_image' "$RUNNER_TEMP/render.log" | sort -u || true
+            exit 1
+          fi
+          "$RUNNER_TEMP/env/bin/python" - <<'PY'
+          import os
+          from pathlib import Path
+          from PIL import Image
+          with Image.open(Path(os.environ["RUNNER_TEMP"]) / "portrait.png") as im:
+              im.load()
+              print(im.format, im.size)
+              assert im.format == "PNG" and im.size == (1024, 1536)
+          PY
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/portrait.png" -out "$RUNNER_TEMP/nightmare.cms" "$RUNNER_TEMP/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-nightmare-portrait
+          path: ${{ runner.temp }}/nightmare.cms
+          if-no-files-found: error
+          retention-days: 7
+      - name: Return finished illustration
+        run: |
+          git fetch --quiet --depth=1 origin refs/heads/art/lantern-nightmare-closeup-20261201
+          git reset --hard FETCH_HEAD
+          cp "$RUNNER_TEMP/nightmare.cms" art-delivery/nightmare.cms
+          git add --sparse -- art-delivery/nightmare.cms
+          git commit -m 'Return encrypted nightmare portrait'
+          git push origin HEAD:refs/heads/art/lantern-nightmare-closeup-20261201
