@@ -1,0 +1,113 @@
+name: Night shrine frontal conversation portrait
+on:
+  push:
+    branches: [art/lantern-nightmare-closeup-20261201]
+    paths: [.github/workflows/lantern-frontal.yml]
+permissions:
+  contents: write
+jobs:
+  illustrate:
+    if: github.run_attempt == 1 && github.event.before == 'ec28f8a784fcfcd79bfd16d65f7e214a0df2400d'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /tools/wan-style-pilot/image_gen.py
+            /art-delivery/
+          sparse-checkout-cone-mode: false
+      - name: Prepare private image transfer
+        run: |
+          set -eu
+          umask 077
+          mkdir -p art-delivery
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=PortraitInput -keyout "$RUNNER_TEMP/input.key" -out art-delivery/front-input.pem 2>/dev/null
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --sparse -- art-delivery/front-input.pem
+          git commit -m 'Prepare one-use portrait reference transfer'
+          git push origin HEAD:refs/heads/art/lantern-nightmare-closeup-20261201
+      - name: Prepare image tools and art direction
+        run: |
+          echo 'b4345cf835e5b593b97df6bb2b70bda493b8a97eee4cabbc99b2fa57dba9b448  tools/wan-style-pilot/image_gen.py' | sha256sum -c -
+          python3 -m venv "$RUNNER_TEMP/env"
+          "$RUNNER_TEMP/env/bin/python" -m pip --quiet install 'openai>=2,<3' pillow
+          cat > "$RUNNER_TEMP/recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEFzCCAn+gAwIBAgIUVEagZX7mmTP7Y4glz3L2e7hHLeMwDQYJKoZIhvcNAQEL
+          BQAwGzEZMBcGA1UEAwwQUG9ydHJhaXREZWxpdmVyeTAeFw0yNjEyMDExNTQyMTJa
+          Fw0yNjEyMDMxNTQyMTJaMBsxGTAXBgNVBAMMEFBvcnRyYWl0RGVsaXZlcnkwggGi
+          MA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDHFW5tf7hcx2UWuuAdWxY88lre
+          +PFCImY0T3/cWHKLD4cUHvAMYFknQSXUW5dP0gZb30tjEhT+yl/2DjdF5pn85tC2
+          IUydl9Tay0jKQKjsrB+wV/csUbIW+c/7bo1lmMaHZkFjg7dPYD6PhdxvrIgK87o/
+          JneJWe2LYN8RyANiSFutgOqG3xHZHd4vhS+9iarzBbaJOti3LyEM8KahJuChv1+y
+          niswIXu8OzJhwLUrFZoMgGuH3JG7ed9lQKE3PMOXUgC8UtySSLazqHm5iE+DBpTz
+          xSmNPlOkseTWit/2/aE0ewDVsQePlvYYi82S+uAkBDFyJIFjD7gHbAMUR8a02HMg
+          eckpy1ysD9NujjH2TGXXHVxy/Wz1pHq4IpUzwVaPDag9BqEwlC44xJ+lqJw3txWQ
+          FUADEloCSeY8HhI9SJK+YG+mlCFj3lFDniI3kxDOUFRJdvEQWQOIAujv01Vj0rgZ
+          SgzTes+Gnoloe80pZAw5Zd4xS5lNigNoBQoWHxMCAwEAAaNTMFEwHQYDVR0OBBYE
+          FOk3ScoUmJMt+iQhZAFlQ+W9Ar/NMB8GA1UdIwQYMBaAFOk3ScoUmJMt+iQhZAFl
+          Q+W9Ar/NMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBADkbKIYo
+          El9L0R+RDvyi0mR32c+5HAzs6v1lnitUhmD//IKlgE7ElRYqeTKLnSHEJW2LCODR
+          +xcYzgfULTRnMBU5tgAXpSgG+lviIWdPbQq5zWHefdnxiwSesq32OYPO76fuZzKY
+          F8dP0A77EKuSjugtKDWNCv0WkVSAVzNrS4kOKWQ4TKwgMz76TofQnJDNs8AJbnSA
+          hvkvLW6MLfuYpu+skSFOwz3wmLXoqbqiWXJzIwHxh9aoEgCBbnM5N+A4jXFoPReM
+          SUdEhFiyAApIpl4iqfCvRezpmQCvnwuTb8NeIDo1u82cP/Poyj7vIAGymlDEY0tH
+          KSnRuN9rJ69SJ19COa6wcetwEVv3P5oszr1KQQE9bdGboZa5GetH7Ej4F4pB/0XA
+          xMLnaMgxsIdtEuA+MiJRxfi96kHuDs1XtQUQ53PGNuW5bMxvQtVQqUzkNbpVHI1C
+          nU65w8UOIYxLCwwFEUni53S8Qtp2Iv4Ll7C1uIIsQo2BdGCAjOy7m0SziQ==
+          -----END CERTIFICATE-----
+          PEM
+          cat > "$RUNNER_TEMP/brief.txt" <<'BRIEF'
+          A single polished original 2D game character illustration, 2:3 portrait. Use the supplied cropped head ONLY for the identity of this adult woman: recreate her short midnight plum bob, one longer lock tied in dark red, warm amber eyes, long lashes, narrow chin, quiet confident smile. From the jaw down compose new anatomy. Imagine she is simply standing in a doorway speaking to a person directly in front of her.
+          The non-negotiable composition: CAMERA STRAIGHT IN FRONT of her at upper chest height, no tilt. She stands squarely facing us, shoulders and hips facing the camera, chest fully front-on, neck upright and comfortably seated between BOTH shoulders, face front-on, eyes looking into the lens. Her chin is centered over the hollow between her clavicles, collar opening and sternum. Her left and right shoulders must BOTH be present on either side of the neck at similar depth, and of comparable visible width. Show the symmetric front of the rib cage and the anterior surface of both upper arms. The head sits over the torso; her nose, sternum and belt buckle share a central direction. Hair at the sides leaves the neck contours readable on both sides. No over-the-shoulder view, no half-turned back, no off-axis head or rotated bust, no playful head tilt, no twisted hips. Natural eye-level conversation portrait, with gentle life in one eyebrow, one slightly relaxed hand and the ripple of her jacket. Camera back far enough to include the entire head, both shoulders and arms down to the hands and the copper lantern in one composition, down to mid-thigh or knees, all joints on-screen.
+          Her own RIGHT arm is on the viewer's LEFT. Her right upper arm hangs down in front of her side seam, elbow gently bent (about 20 degrees), relaxed forearm slopes slightly outward, hand below her waistline just left of her hip. A small six-sided brass lantern hangs by gravity from the top of a brass hoop in her naturally curled fingers. It stays BENEATH the hand and safely clear of the face and elbow. Lantern must be wholly visible. Her other arm drops loosely at her other side and the fingers rest close to her skirt. Viewer can trace each entire shoulder-to-elbow-to-wrist path. Don't lift either elbow or hand toward her head. Use a short ivory open officer jacket with oxblood-red lining resting properly over BOTH shoulders, sleeves pushed just below elbows. Fitted charcoal high-neck sleeveless dress beneath it, antique silver clasp on a dark plum belt. A small front teardrop opening at the throat and the two open front edges of the jacket signal which way she faces. Bold plain costume shapes, no voluminous sleeves or crossing straps obscuring her shoulder joints.
+          Set in the blue dusk of an old Chinese shrine corridor after rain, quiet dark teal eaves in soft focus framing a warm living face, damp stone picking up a small golden reflection. Lamp amber on the hand, soft warm frontal fill on face, rose on lips and cheeks, cool rim light in hair. One barely perceptible wrong reflection on the far glass pane of the lamp. Uncluttered. Quality high-end dark Korean anime RPG illustration: a luminous face, deliberate curved eyelid lines and hair contours, modest cel shadow groupings, sharply designed fabric folds, polished materials, high face readability and subtle sensual confidence. Prioritize a comfortable ordinary stance above all dramatic stylization. No captions, text, interface, watermark, duplicate figures, or multi-panel layout.
+          BRIEF
+      - name: Receive the original character reference
+        run: |
+          set -eu
+          for i in {1..100}; do
+            git fetch --quiet --depth=1 origin refs/heads/art/lantern-nightmare-closeup-20261201
+            if git show FETCH_HEAD:art-delivery/front-identity.cms.b64 > "$RUNNER_TEMP/input.b64" 2>/dev/null; then break; fi
+            sleep 7
+          done
+          base64 -d "$RUNNER_TEMP/input.b64" > "$RUNNER_TEMP/input.cms"
+          openssl cms -decrypt -binary -inform DER -in "$RUNNER_TEMP/input.cms" -inkey "$RUNNER_TEMP/input.key" -recip art-delivery/front-input.pem -out "$RUNNER_TEMP/identity.jpg"
+          echo "4a88a37fd1099ab5e273562dc8ecbdf721815d8d2cd198850f5d6ddb5163285b  $RUNNER_TEMP/identity.jpg" | sha256sum -c -
+      - name: Render one original portrait
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: https://api.openai.com/v1
+        run: |
+          set -eu
+          test -n "$OPENAI_API_KEY"
+          if ! "$RUNNER_TEMP/env/bin/python" tools/wan-style-pilot/image_gen.py edit --model gpt-image-2 --quality high --size 1024x1536 --n 1 --no-augment --image "$RUNNER_TEMP/identity.jpg" --prompt-file "$RUNNER_TEMP/brief.txt" --out "$RUNNER_TEMP/portrait.png" > "$RUNNER_TEMP/render.log" 2>&1; then
+            grep -Eo 'Error code: [0-9]{3}|insufficient_quota|invalid_api_key|rate_limit_exceeded|billing_hard_limit_reached|model_not_found|moderation_blocked|invalid_request_error|permission_denied|invalid_image' "$RUNNER_TEMP/render.log" | sort -u || true
+            exit 1
+          fi
+          "$RUNNER_TEMP/env/bin/python" - <<'PY'
+          import os
+          from pathlib import Path
+          from PIL import Image
+          with Image.open(Path(os.environ["RUNNER_TEMP"]) / "portrait.png") as im:
+              im.load()
+              print(im.format, im.size)
+              assert im.format == "PNG" and im.size == (1024, 1536)
+          PY
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/portrait.png" -out "$RUNNER_TEMP/front.cms" "$RUNNER_TEMP/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-frontal-portrait
+          path: ${{ runner.temp }}/front.cms
+          if-no-files-found: error
+          retention-days: 7
+      - name: Return finished illustration
+        run: |
+          git fetch --quiet --depth=1 origin refs/heads/art/lantern-nightmare-closeup-20261201
+          git reset --hard FETCH_HEAD
+          cp "$RUNNER_TEMP/front.cms" art-delivery/front.cms
+          git add --sparse -- art-delivery/front.cms
+          git commit -m 'Return encrypted nightmare portrait'
+          git push origin HEAD:refs/heads/art/lantern-nightmare-closeup-20261201
