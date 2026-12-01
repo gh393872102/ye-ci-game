@@ -1,0 +1,103 @@
+name: Night shrine lantern portrait
+on:
+  push:
+    branches: [art/lantern-portrait-20261201]
+    paths: [.github/workflows/lantern-portrait.yml]
+permissions:
+  contents: read
+jobs:
+  illustrate:
+    if: github.run_attempt == 1 && github.event.before == 'b85d1c6c18d4b949a00e0d07d12375d4b8cbb035'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/wan-style-pilot/image_gen.py
+          sparse-checkout-cone-mode: false
+      - name: Prepare portrait
+        run: |
+          echo 'b4345cf835e5b593b97df6bb2b70bda493b8a97eee4cabbc99b2fa57dba9b448  tools/wan-style-pilot/image_gen.py' | sha256sum -c -
+          python3 -m venv "$RUNNER_TEMP/env"
+          "$RUNNER_TEMP/env/bin/python" -m pip --quiet install 'openai>=2,<3' pillow
+          cat > "$RUNNER_TEMP/recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEFzCCAn+gAwIBAgIUIzOs8ezBdKix3ZFvoPDzUGD73REwDQYJKoZIhvcNAQEL
+          BQAwGzEZMBcGA1UEAwwQUG9ydHJhaXREZWxpdmVyeTAeFw0yNjEyMDExNTA3MTNa
+          Fw0yNjEyMDMxNTA3MTNaMBsxGTAXBgNVBAMMEFBvcnRyYWl0RGVsaXZlcnkwggGi
+          MA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQChZDqWSxQfJH+r0OcUaDhIlN2d
+          1+u7OSqvdzWpPdDmf/qVerubC2I4WWf/cHEpLPCFyXBDdeG11+Vyc7LVVwNgywMy
+          Bx33+EkpAZQ5paVPmO+EcT2zvi7rdpxx8sN/Y6jG8FsDHYU7VJdEwovQQkJFwFJr
+          i3aZmy+B/nO5ITNET5ppCNHoZW7ta1prJ99RT1NNPaCABzwmYvbedQJDMysyJOp3
+          HnKYPAcjtAsOO8+1WoGPtyHLd47ld4F2HF4j31WK7e/RU/YrZYM44TpO33yBu8no
+          GSGWBDcnQiFq3dmrJO/OtFl4TfMKguAGcDuekG3jQtnKslimASNQ1WAocyI+dKdy
+          Y1HbD6mtMaQVFakpcks2f+6tv7wijJnXUEEOwRS3pOBnZ1R9HFCRYlAIBO28T1Zl
+          MCo8QERe6btr+0pw76DqXcIIaNXWm5bWkkR4rfEA4Vt9XEJeEWKMH4Lo0NDWyVSA
+          Mk31x5cTBNM8fTrZ3m5Hx9Hx/FvufKEdfmrBJn8CAwEAAaNTMFEwHQYDVR0OBBYE
+          FEHcmPQtJrd/H8d+uXW5cPlaCdZLMB8GA1UdIwQYMBaAFEHcmPQtJrd/H8d+uXW5
+          cPlaCdZLMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAGq1TTVV
+          5Yaog3ag9ONvm+Q/Dr7RYUGd9uSA8hULj/NZC7dq1ptKBhfv6PqVMCyXm+9nLsmq
+          Mdum/ESHR3QTUrvYZ4jp4ThZWoudhymWkrOcZ+lodG/rnvfOqJchmdHg4JFB1Apw
+          XHlu12NaKathYaiTpLMkicDgzI9p7NjQ58BgeLUE61qJS1ZcBRYj7wpISxqhuf0/
+          nzZ47RReDUbLglzjLGqky3TyB7KD4hTDmsJ+9+5DANbtGKNizPQsjKYn/U4nGixu
+          iI62ku48okcKvSjaJtnlnkIMm87/YhkFGTbnyK9wTugpPz6JrEZqOL8fTIJhufku
+          861wbNiVJblnCF3qydJYtius6/wd7sYum0GWfoqdDhVMkL+zauqY8nlVRcxY9l9U
+          umkorPEHrAB3R7yEx7rhAKw7nNp/z7sA78xEeexSdx21ApdMg8eSOENdlH2Y8gGC
+          asO2hXRRKyBZ6gQxwoSqgs4lBQXhJ9OUZ37jQATlpo1X1EoGwDaPjpXtkQ==
+          -----END CERTIFICATE-----
+          PEM
+          cat > "$RUNNER_TEMP/brief.txt" <<'BRIEF'
+          Create ONE premium, fully finished character illustration, portrait 2:3. A still key visual for a Live2D character lobby in an original Eastern supernatural action RPG. Art direction takes inspiration from the refined character illustrations of Brown Dust 2: delicate tapered ink, elegant confident anime anatomy, silk textures painted in broad and precise cel-shaded facets, warmly modeled skin and exquisite irises. Original character design.
+          An unmistakably adult Chinese woman, about 28, a night watch officer who hunts apparitions. Frame her from the crown to mid-thigh in a shrine alley just after rain. She has paused mid-step as if she just heard someone behind the viewer. Head nearly frontal, face in three-quarter light, both molten amber eyes clearly visible. Direct, quietly challenging eye contact, knowing half-smile, one eyebrow lifted. Short dark plum-black bob, slightly uneven jaw-length pieces, behind it one much longer tied lock with a vermilion silk knot and silver clasp. Strong sophisticated face, expressive brows, compact nose and softly sculpted lips, rose in the ear tips. One small old notch in her left eyebrow.
+          Her cropped ivory military haori has one loose broad sleeve lined in red and an asymmetric folded collar exposing one shoulder above a fitted charcoal silk sleeveless high-neck battle dress. Short plum sash with one chunky oxidized silver buckle, black leather wristguard, a small sheathed ritual blade at the hip. Beautiful body-conscious silhouette, practical construction and purposeful details; costume hierarchy: ivory shoulder, charcoal torso, red lining. Strong graphic S-curve from hair knot to sleeve. Near hand lightly lifts the hoop of an OLD SIX-SIDED BRASS HAND LANTERN at her flank on the left of the composition. Anatomically elegant, clear fingers and a visible suspension handle; lantern with amber paper panes and little red silk tassel. Far hand rests calmly by the hilt at the opposite hip. Compose with generous room for lantern and sleeve, and leave the entire head and hair in frame. Main visual focus on her eyes and face, secondary focus on lantern.
+          Ambient petrol-blue moonlight opposite warm honey bounce on fingers, cheek and lower eyelid. Background muted cool slate shrine door and one wet stone step, just enough architecture to tell the story, shallow depth and quieter values, faint distant out-of-focus shadow. No lettering. Professional character splash finish, thoughtfully varied line weight, bold clean silhouette readable on a phone; strong separation behind chin and eyes, hair locks, sleeve and tassels suitable for later rigging. Restrained effects. An intimate illustrated moment. No interface, no labels, no border, no logo, no collage, no extra figures.
+          BRIEF
+      - name: Generate one high-quality illustration
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: https://api.openai.com/v1
+        run: |
+          test -n "$OPENAI_API_KEY" || { echo "Repository image credential unavailable"; exit 1; }
+          if ! "$RUNNER_TEMP/env/bin/python" tools/wan-style-pilot/image_gen.py generate --model gpt-image-2 --quality high --size 1024x1536 --n 1 --no-augment --prompt-file "$RUNNER_TEMP/brief.txt" --out "$RUNNER_TEMP/portrait.png" > "$RUNNER_TEMP/render.log" 2>&1; then
+            grep -Eo 'Error code: [0-9]{3}|insufficient_quota|invalid_api_key|rate_limit_exceeded|billing_hard_limit_reached|model_not_found|moderation_blocked|invalid_request_error|permission_denied|unrecognized arguments: --[a-z-]+' "$RUNNER_TEMP/render.log" | sort -u || true
+            exit 1
+          fi
+          "$RUNNER_TEMP/env/bin/python" - <<'PY'
+          import os
+          from pathlib import Path
+          from PIL import Image
+          with Image.open(Path(os.environ["RUNNER_TEMP"]) / "portrait.png") as im:
+              im.load()
+              print(im.format, im.size)
+              assert im.format == "PNG" and im.size == (1024, 1536)
+          PY
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/portrait.png" -out "$RUNNER_TEMP/portrait.cms" "$RUNNER_TEMP/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lantern-portrait-delivery
+          path: ${{ runner.temp }}/portrait.cms
+          if-no-files-found: error
+          retention-days: 7
+  deliver:
+    needs: illustrate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /art-delivery/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: lantern-portrait-delivery
+          path: art-delivery
+      - name: Return encrypted image to the art branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --sparse -- art-delivery/portrait.cms
+          git commit -m 'Return encrypted lantern illustration'
+          git push origin HEAD:refs/heads/art/lantern-portrait-20261201
