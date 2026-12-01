@@ -1,0 +1,115 @@
+name: Night shrine nightmare portrait
+on:
+  push:
+    branches: [art/lantern-nightmare-20261201]
+    paths: [.github/workflows/lantern-nightmare.yml]
+permissions:
+  contents: write
+jobs:
+  illustrate:
+    if: github.run_attempt == 1 && github.event.before == 'b85d1c6c18d4b949a00e0d07d12375d4b8cbb035'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /tools/wan-style-pilot/image_gen.py
+            /art-delivery/
+          sparse-checkout-cone-mode: false
+      - name: Prepare private image transfer
+        run: |
+          set -eu
+          umask 077
+          mkdir -p art-delivery
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=PortraitInput -keyout "$RUNNER_TEMP/input.key" -out art-delivery/input.pem 2>/dev/null
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --sparse -- art-delivery/input.pem
+          git commit -m 'Prepare one-use portrait reference transfer'
+          git push origin HEAD:refs/heads/art/lantern-nightmare-20261201
+      - name: Prepare image tools and art direction
+        run: |
+          echo 'b4345cf835e5b593b97df6bb2b70bda493b8a97eee4cabbc99b2fa57dba9b448  tools/wan-style-pilot/image_gen.py' | sha256sum -c -
+          python3 -m venv "$RUNNER_TEMP/env"
+          "$RUNNER_TEMP/env/bin/python" -m pip --quiet install 'openai>=2,<3' pillow
+          curl --fail --location --silent --show-error --retry 2 --max-time 30 'https://newsroom.smilegate.com/s3/board/241112_press_enen.jpg' -o "$RUNNER_TEMP/style.jpg"
+          echo "1b5965a5421680d31e6d142cc89d57db6094a23ccf04209cb794fd0206ec565a  $RUNNER_TEMP/style.jpg" | sha256sum -c -
+          cat > "$RUNNER_TEMP/recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEFzCCAn+gAwIBAgIUHpFArcszFJsC6hjLtBvR8IYBf+wwDQYJKoZIhvcNAQEL
+          BQAwGzEZMBcGA1UEAwwQUG9ydHJhaXREZWxpdmVyeTAeFw0yNjEyMDExNTI2NTJa
+          Fw0yNjEyMDMxNTI2NTJaMBsxGTAXBgNVBAMMEFBvcnRyYWl0RGVsaXZlcnkwggGi
+          MA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDaRHIOzqT9On0ckY1L9TngYhtq
+          GH0pDraMB/KMkWngft309zm3JNENzxpRGChUSXVBi9recSxGlDdaWgmXWYfEr3w5
+          Cm2J8rnZ+X6GMepnKIb/VrEdI+eWar8hMzEnraDvggZYyQ3mq1R67MO+4/wuestS
+          cwyHeeCmejrmOmCDBzXumWZQfmRE2a37q1gr8mOv2nxuR/CDCCXi+xx2o1hvkue0
+          Rv2cdo+LYIcI1XbkDCFxPopqjyJ2swjiKP+zOd8ooyui0TYXR0QVvPrE3ILllO8d
+          ieY3rergfjxDkJt6t/DakB88BkK5CTffsXfjbnzsDgmlS7jaG75R+EqoasyxychD
+          z3+Ag8eBMB7107a6AEH9Ja9Jh+rTYLzt8eE0FzvUSyLIubJIFQ+NnPnQoQQtRmsy
+          ZjyKVKMdWo4O2BSMRWXF2aX2VIDzLc0xDlOvcCD5YcI+nJ3paRCWmvwRRW/I4RHK
+          LkaW1jw3pxGPz++jZ+SMwNMQAJq9MOrC1fuq3+ECAwEAAaNTMFEwHQYDVR0OBBYE
+          FGg1LNWxVO3ehtKCoHSg4PCZKVOVMB8GA1UdIwQYMBaAFGg1LNWxVO3ehtKCoHSg
+          4PCZKVOVMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAC45+kNu
+          wBkIPwlzfgCkxvIb3Ob7w988TOlfGh9hl3Bl/NUHw7Wb6cwQnRm1TYeNFWNupeF9
+          8cbeqWisBxq5Gnv3LHOSNGYGKJprat7toBcHqDXKHllbAspOQ5TEqPPt5yKgwYj4
+          Nh6jwykM9SL/EwnK0izbYvNxIE2BsbjuHPpHLC61Nfx8JtNqoe92KX4QSfodPbhM
+          KyZXGjpl52e/QuGLcReorSHdSgrHyS8OAJp/Tpp7w9oJRahue/oPydm7FWKy/ZuW
+          VDHyWy2XfNXvQRIvELZpo3T/xwWxYDDDthW65obwFJxL95/abBGbp88wWQfzNTNe
+          1ssQTZpUXO6K8POZEHwEvlQ4lTBV7l8XrBI2uH3SCEG67gl+/KB3t/IyYjUgf0Cs
+          3HABnIM1vVuKK+S4uiTrnTfdirKyMXWh16AWx3btrrezKp2P63EnLJHYo3/ZNYIi
+          AKgVdAWIz55ORwx6PFzgJuGQQwgyMsX5GLE6kv18ojjWh53UL9OSjCh20g==
+          -----END CERTIFICATE-----
+          PEM
+          cat > "$RUNNER_TEMP/brief.txt" <<'BRIEF'
+          Paint a brand-new 2:3 vertical premium 2D game character key visual of the exact SAME original woman from image 1, now in the visual language of Chaos Zero Nightmare / 卡厄思梦境. Image 1 is an identity sheet ONLY. Image 2 is the official Chaos Zero Nightmare art direction reference for drawing, ink shapes, face/shadow simplification, negative space, color discipline and the dreadful sense of scale. Do not copy its character, bun, sword, sitting pose, graphics or logo. Rebuild the whole figure as an intentional hand-inked anime drawing. The change of rendering and drawing language from image 1 must be unmistakable even at thumbnail size.
+          Narrative beat: the flame in her lantern has just begun to burn upwards and downwards at once. The 28-year-old Chinese night watch officer freezes mid-step at a rain-soaked shrine threshold. Torso in three-quarter, knees-up portrait. Her head turns back towards us, both amber eyes visible, brows tense, mouth slightly parted as she listens to something beyond the edge of frame. Recognizable short plum-black side-parted bob, long side lock tied with vermilion, one exposed shoulder, ivory short asymmetrical over-jacket with oxblood lining, fitted high-neck charcoal dress, plum belt and ritual blade in sheath. Her nearer hand raises the familiar six-sided brass lantern by its top handle, around sternum height towards the lower LEFT foreground. Lantern is at a different depth than her face, without hiding her jaw. Her far hand touches the sheath; weight turning on one leg. Recompose freely instead of tracing the old image. Strong, well-constructed hands with deliberate finger silhouettes.
+          Aim for the graphic animation-cel look of the second reference: expressive clear anime eyes and economical nose and mouth marks, assertive upper eyelashes, sharp varied ink thickness, hair broken into tapered graphic locks with exactly placed shine shapes, clean local colors and only two or three purposeful shadow steps. Powerful connected shapes of black in the dress, negative space at the shoulder and collar; ivory paper, muted graphite, cool fog grey, blood orange and a tiny warm brass accent. Render the jacket as coherent cel planes and bold folds; NO film portrait, photoreal fabrics, painterly canvas texture, oil-paint gradients or realistic 3D gacha face. Beautiful, ominous, composed.
+          Secondary story in the negative space: behind her a shrine lintel bends slightly out of alignment; a single black arc of the encroaching nightmare crosses the dusty pale fog, edged with a little oxidized red. The split lantern flame is the sharpest scarlet. Sparse black motes rise against gravity. Maintain hierarchy: face first, lantern second, apparition third. Her face against a quiet light field, high readability on a phone. Keep head, suspended lantern and fingers fully inside the frame. Independent motion territories for hair, jacket tail, belt ribbons and lantern tassel, suitable as a source design for a future Live2D rig. A single uninterrupted original illustration. No titles, lettering, UI frames, logos, signature or multiple panels.
+          BRIEF
+      - name: Receive the original character reference
+        run: |
+          set -eu
+          for i in {1..100}; do
+            git fetch --quiet --depth=1 origin refs/heads/art/lantern-nightmare-20261201
+            if git show FETCH_HEAD:art-delivery/identity.cms.b64 > "$RUNNER_TEMP/input.b64" 2>/dev/null; then break; fi
+            sleep 7
+          done
+          base64 -d "$RUNNER_TEMP/input.b64" > "$RUNNER_TEMP/input.cms"
+          openssl cms -decrypt -binary -inform DER -in "$RUNNER_TEMP/input.cms" -inkey "$RUNNER_TEMP/input.key" -recip art-delivery/input.pem -out "$RUNNER_TEMP/identity.jpg"
+          echo "da3b65cf1e07fda5caac7bff0affe957abe917b8c8dea90528f1b94abe25b664  $RUNNER_TEMP/identity.jpg" | sha256sum -c -
+      - name: Render one original portrait
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: https://api.openai.com/v1
+        run: |
+          set -eu
+          test -n "$OPENAI_API_KEY"
+          if ! "$RUNNER_TEMP/env/bin/python" tools/wan-style-pilot/image_gen.py edit --model gpt-image-2 --quality high --size 1024x1536 --n 1 --no-augment --image "$RUNNER_TEMP/identity.jpg" --image "$RUNNER_TEMP/style.jpg" --prompt-file "$RUNNER_TEMP/brief.txt" --out "$RUNNER_TEMP/portrait.png" > "$RUNNER_TEMP/render.log" 2>&1; then
+            grep -Eo 'Error code: [0-9]{3}|insufficient_quota|invalid_api_key|rate_limit_exceeded|billing_hard_limit_reached|model_not_found|moderation_blocked|invalid_request_error|permission_denied|invalid_image' "$RUNNER_TEMP/render.log" | sort -u || true
+            exit 1
+          fi
+          "$RUNNER_TEMP/env/bin/python" - <<'PY'
+          import os
+          from pathlib import Path
+          from PIL import Image
+          with Image.open(Path(os.environ["RUNNER_TEMP"]) / "portrait.png") as im:
+              im.load()
+              print(im.format, im.size)
+              assert im.format == "PNG" and im.size == (1024, 1536)
+          PY
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$RUNNER_TEMP/portrait.png" -out "$RUNNER_TEMP/nightmare.cms" "$RUNNER_TEMP/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-nightmare-portrait
+          path: ${{ runner.temp }}/nightmare.cms
+          if-no-files-found: error
+          retention-days: 7
+      - name: Return finished illustration
+        run: |
+          git fetch --quiet --depth=1 origin refs/heads/art/lantern-nightmare-20261201
+          git reset --hard FETCH_HEAD
+          cp "$RUNNER_TEMP/nightmare.cms" art-delivery/nightmare.cms
+          git add --sparse -- art-delivery/nightmare.cms
+          git commit -m 'Return encrypted nightmare portrait'
+          git push origin HEAD:refs/heads/art/lantern-nightmare-20261201
