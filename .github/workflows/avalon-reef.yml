@@ -1,0 +1,74 @@
+name: Draw White Reef rescue chapter
+on:
+  push:
+    branches: [codex/avalon-white-reef-20261203]
+    paths: [.github/workflows/avalon-reef.yml]
+permissions:
+  contents: read
+jobs:
+  illustrate:
+    if: github.run_attempt == 1 && github.event.before == '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare a one-time recipient for the story
+        run: |
+          umask 077
+          cd "$RUNNER_TEMP"
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=ComicBrief -keyout input.key -out input.pem 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: input-recipient
+          path: ${{ runner.temp }}/input.pem
+          retention-days: 1
+      - name: Load official public model sheets and renderer
+        run: |
+          cd "$RUNNER_TEMP"
+          python3 -m venv render-env
+          render-env/bin/pip -q install 'openai>=2,<3' 'pillow>=11,<13'
+      - name: Open private story
+        run: |
+          cd "$RUNNER_TEMP"
+          for i in {1..90}; do
+            if git -C "$GITHUB_WORKSPACE" fetch -q origin codex/avalon-white-reef-20261203 && git -C "$GITHUB_WORKSPACE" show FETCH_HEAD:comic-brief.cms > input.cms 2>/dev/null && test -s input.cms; then break; fi
+            sleep 6
+          done
+          openssl cms -decrypt -binary -inform DER -in input.cms -inkey input.key -recip input.pem -out brief.zip
+          echo 'd8c59d4f570a1afdd068c1f47bfa697b1feef03551f4a3da82b1ba417a0ffb62  brief.zip' | sha256sum -c -
+          unzip -q brief.zip tool.py reader.pem r1.txt r2.txt r3.txt r4.txt child.jpg Qwen.jpg GLM.jpg
+          echo 'b4345cf835e5b593b97df6bb2b70bda493b8a97eee4cabbc99b2fa57dba9b448  tool.py' | sha256sum -c -
+      - name: Draw four pages of one complete rescue
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: https://api.openai.com/v1
+          OPENAI_LOG: error
+        run: |
+          cd "$RUNNER_TEMP"
+          test -n "$OPENAI_API_KEY"
+          mkdir sealed
+          draw() {
+            name="$1"
+            size=1024x1536
+            refs=(--image child.jpg --image Qwen.jpg --image GLM.jpg)
+            if [[ "$name" != r1 ]]; then refs+=(--image r1.png); fi
+            if ! render-env/bin/python tool.py edit --model gpt-image-2 --quality high --size "$size" --n 1 --no-augment "${refs[@]}" --prompt-file "$name.txt" --out "$name.png" > "$name.log" 2>&1; then
+              echo "$name failed"
+              grep -Eo 'Error code: [0-9]{3}|insufficient_quota|invalid_api_key|rate_limit_exceeded|billing_hard_limit_reached|model_not_found|moderation_blocked|invalid_request_error|permission_denied|invalid_image' "$name.log" | sort -u || true
+              return 1
+            fi
+            openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$name.png" -out "sealed/$name.cms" reader.pem
+          }
+          draw r1
+          pids=()
+          for page in r2 r3 r4; do draw "$page" & pids+=($!); done
+          result=0
+          for pid in "${pids[@]}"; do wait "$pid" || result=1; done
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: illustrated-pages
+          path: ${{ runner.temp }}/sealed/*.cms
+          if-no-files-found: warn
+          retention-days: 1
