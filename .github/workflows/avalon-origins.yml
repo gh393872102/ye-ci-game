@@ -1,0 +1,77 @@
+name: Draw the meeting and the novel opening
+on:
+  push:
+    branches: [codex/avalon-origins-20261203]
+    paths: [.github/workflows/avalon-origins.yml]
+permissions:
+  contents: read
+jobs:
+  illustrate:
+    if: github.run_attempt == 1 && github.event.before == '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Prepare a one-time recipient for the story
+        run: |
+          umask 077
+          cd "$RUNNER_TEMP"
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=ComicBrief -keyout input.key -out input.pem 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: input-recipient
+          path: ${{ runner.temp }}/input.pem
+          retention-days: 1
+      - name: Load official public model sheets and renderer
+        run: |
+          cd "$RUNNER_TEMP"
+          python3 -m venv render-env
+          render-env/bin/pip -q install 'openai>=2,<3' 'pillow>=11,<13'
+      - name: Open private story
+        run: |
+          cd "$RUNNER_TEMP"
+          for i in {1..90}; do
+            if curl -fsSL -H 'Accept: application/vnd.github.raw+json' -H 'Cache-Control: no-cache' "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/comic-brief.cms?ref=codex/avalon-origins-20261203&check=$i" -o input.cms 2>/dev/null; then break; fi
+            sleep 6
+          done
+          openssl cms -decrypt -binary -inform DER -in input.cms -inkey input.key -recip input.pem -out brief.zip
+          echo 'd75f476b58daa92d8b6413aca85c0f1c6daeb1b128b6e8dac6877378a583d5b2  brief.zip' | sha256sum -c -
+          unzip -q brief.zip tool.py reader.pem h1.txt h2.txt h3.txt Kimi.jpg r1.txt r2.txt r3.txt dragon.jpg opus.jpg fish.jpg Qwen.jpg GLM.jpg
+          echo 'b4345cf835e5b593b97df6bb2b70bda493b8a97eee4cabbc99b2fa57dba9b448  tool.py' | sha256sum -c -
+      - name: Draw three pages of each serial
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: https://api.openai.com/v1
+          OPENAI_LOG: error
+        run: |
+          cd "$RUNNER_TEMP"
+          test -n "$OPENAI_API_KEY"
+          mkdir sealed
+          draw() {
+            name="$1"
+            size=1024x1536
+            refs=(--image dragon.jpg --image opus.jpg --image fish.jpg)
+            if [[ "$name" == h2 ]]; then refs+=(--image h1.png); fi
+            if [[ "$name" == h3 ]]; then refs+=(--image h2.png); fi
+            if [[ "$name" == r1 ]]; then refs=(--image fish.jpg --image GLM.jpg --image Qwen.jpg --image Kimi.jpg); fi
+            if [[ "$name" == r2 ]]; then refs=(--image fish.jpg --image GLM.jpg --image Qwen.jpg --image Kimi.jpg --image r1.png); fi
+            if [[ "$name" == r3 ]]; then refs=(--image fish.jpg --image GLM.jpg --image Qwen.jpg --image Kimi.jpg --image r2.png); fi
+            if ! render-env/bin/python tool.py edit --model gpt-image-2 --quality high --size "$size" --n 1 --no-augment "${refs[@]}" --prompt-file "$name.txt" --out "$name.png" > "$name.log" 2>&1; then
+              echo "$name failed"
+              grep -Eo 'Error code: [0-9]{3}|insufficient_quota|invalid_api_key|rate_limit_exceeded|billing_hard_limit_reached|model_not_found|moderation_blocked|invalid_request_error|permission_denied|invalid_image' "$name.log" | sort -u || true
+              return 1
+            fi
+            openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$name.png" -out "sealed/$name.cms" reader.pem
+          }
+          pids=()
+          (draw h1 && draw h2 && draw h3) & pids+=($!)
+          (draw r1 && draw r2 && draw r3) & pids+=($!)
+          result=0
+          for pid in "${pids[@]}"; do wait "$pid" || result=1; done
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: illustrated-pages
+          path: ${{ runner.temp }}/sealed/*.cms
+          if-no-files-found: warn
+          retention-days: 1
