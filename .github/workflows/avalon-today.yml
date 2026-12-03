@@ -1,0 +1,77 @@
+name: Illustrate December 3 double feature
+on:
+  push:
+    branches: [codex/avalon-double-feature-20261203]
+    paths: [.github/workflows/avalon-today.yml]
+permissions:
+  contents: read
+jobs:
+  illustrate:
+    if: github.run_attempt == 1 && github.event.before == '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Prepare a one-time recipient for the story
+        run: |
+          umask 077
+          cd "$RUNNER_TEMP"
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=ComicBrief -keyout input.key -out input.pem 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: input-recipient
+          path: ${{ runner.temp }}/input.pem
+          retention-days: 1
+      - name: Load official public model sheets and renderer
+        run: |
+          cd "$RUNNER_TEMP"
+          python3 -m venv render-env
+          render-env/bin/pip -q install 'openai>=2,<3' 'pillow>=11,<13'
+          base='https://raw.githubusercontent.com/chen-006/meow-ai-arena/8920e4daeca0ab7fc209c121e31b8ff779bc5fd1/art'
+          curl -fsSL --retry 2 "$base/portraits/GPT_%E5%A4%A7_Astra.png" -o Astra.png
+          for name in Fable DeepSeek; do curl -fsSL --retry 2 "$base/v2/portraits/$name.png" -o "$name.png"; done
+          echo '5d8f7dea6044d766b125c849144bab0270149a4f5ec60cc70f0f925bbc8413b1  Fable.png' | sha256sum -c -
+          echo 'cbabe0ac7845059a7a344192797ef583561e86e399b9b14c525907f467af7e27  DeepSeek.png' | sha256sum -c -
+      - name: Open private story
+        run: |
+          cd "$RUNNER_TEMP"
+          for i in {1..90}; do
+            if curl -fsSL -H 'Accept: application/vnd.github.raw+json' -H 'Cache-Control: no-cache' "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/comic-brief.cms?ref=codex/avalon-double-feature-20261203&check=$i" -o input.cms 2>/dev/null; then break; fi
+            sleep 6
+          done
+          openssl cms -decrypt -binary -inform DER -in input.cms -inkey input.key -recip input.pem -out brief.zip
+          echo '9b5b5fdf13217185b823238f00370b019c98b130fb6f5dd2f6322389193ea62a  brief.zip' | sha256sum -c -
+          unzip -q brief.zip tool.py reader.pem home1.txt home2.txt home3.txt river.txt
+          echo 'b4345cf835e5b593b97df6bb2b70bda493b8a97eee4cabbc99b2fa57dba9b448  tool.py' | sha256sum -c -
+      - name: Draw three comedy sheets and the serial opening
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: https://api.openai.com/v1
+          OPENAI_LOG: error
+        run: |
+          cd "$RUNNER_TEMP"
+          test -n "$OPENAI_API_KEY"
+          mkdir sealed
+          draw() {
+            name="$1"
+            size=1536x1024
+            refs=(--image Astra.png --image Fable.png --image DeepSeek.png)
+            if [[ "$name" == river ]]; then size=1024x1536; refs=(--image DeepSeek.png); fi
+            if ! render-env/bin/python tool.py edit --model gpt-image-2 --quality high --size "$size" --n 1 --no-augment "${refs[@]}" --prompt-file "$name.txt" --out "$name.png" > "$name.log" 2>&1; then
+              echo "$name failed"
+              grep -Eo 'Error code: [0-9]{3}|insufficient_quota|invalid_api_key|rate_limit_exceeded|billing_hard_limit_reached|model_not_found|moderation_blocked|invalid_request_error|permission_denied|invalid_image' "$name.log" | sort -u || true
+              return 1
+            fi
+            openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$name.png" -out "sealed/$name.cms" reader.pem
+          }
+          pids=()
+          for name in home1 home2 home3 river; do draw "$name" & pids+=($!); done
+          result=0
+          for pid in "${pids[@]}"; do wait "$pid" || result=1; done
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: illustrated-pages
+          path: ${{ runner.temp }}/sealed/*.cms
+          if-no-files-found: warn
+          retention-days: 1
