@@ -1,0 +1,68 @@
+name: Redraw three cinema inserts
+on:
+  push:
+    branches: [codex/avalon-cinema-pickup-1212]
+    paths: [.github/workflows/avalon-issue.yml]
+permissions:
+  contents: read
+jobs:
+  draw:
+    if: github.run_attempt == 1 && github.event.before == '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/workflows
+      - name: One time recipient
+        run: |
+          umask 077
+          cd "$RUNNER_TEMP"
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=Episode -keyout in.key -out in.pem 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: receiver
+          path: ${{ runner.temp }}/in.pem
+          retention-days: 1
+      - name: Prepare verified manuscript
+        run: |
+          cd "$RUNNER_TEMP"
+          python3 -m venv renderer
+          renderer/bin/pip -q install 'openai>=2,<3' 'pillow>=11,<13'
+          for i in {1..90}; do
+            if git -C "$GITHUB_WORKSPACE" fetch -q origin "$GITHUB_REF_NAME" && git -C "$GITHUB_WORKSPACE" show FETCH_HEAD:issue.cms > in.cms 2>/dev/null && test -s in.cms; then break; fi
+            sleep 6
+          done
+          openssl cms -decrypt -binary -inform DER -in in.cms -inkey in.key -recip in.pem -out issue.zip
+          echo '22b20e5b2a99daf19ca40b8aa1053529b0adf000647244d0ba46796dc842e312  issue.zip' | sha256sum -c -
+          unzip -q issue.zip
+          echo 'b4345cf835e5b593b97df6bb2b70bda493b8a97eee4cabbc99b2fa57dba9b448  tool.py' | sha256sum -c -
+          mkdir starters rest
+          cat > draw.sh <<'SH'
+          set -euo pipefail
+          n="$1"
+          dir="$2"
+          case "$n" in
+            h*) refs=(--image prev2.jpg --image prev3.jpg); if [[ "$n" != h1 ]]; then refs+=(--image h1.png); fi ;;
+            s*) refs=(--image prev5.jpg --image prev6.jpg); if [[ "$n" != s5 ]]; then refs+=(--image s1.png); fi ;;
+          esac
+          if ! renderer/bin/python tool.py edit --model gpt-image-2 --quality high --size 1024x1536 --n 1 --no-augment "${refs[@]}" --prompt-file "$n.txt" --out "$n.png" > "$n.log" 2>&1; then
+            echo "$n failed"
+            grep -Eo 'Error code: [0-9]{3}|insufficient_quota|invalid_api_key|rate_limit_exceeded|billing_hard_limit_reached|model_not_found|moderation_blocked|invalid_request_error|permission_denied|invalid_image' "$n.log" | sort -u || true
+            exit 1
+          fi
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$n.png" -out "$dir/$n.cms" reader.pem
+          SH
+      - name: First pages
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: https://api.openai.com/v1
+        run: |
+          cd "$RUNNER_TEMP"
+          bash draw.sh s5 starters
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sample
+          path: ${{ runner.temp }}/starters/*.cms
+          retention-days: 1
