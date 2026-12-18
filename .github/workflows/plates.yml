@@ -1,0 +1,114 @@
+name: Sealed plates
+on:
+  push:
+    branches: [codex/sealed-paint-311218b5a]
+    paths: [.github/workflows/plates.yml]
+permissions:
+  contents: read
+jobs:
+  generate:
+    if: github.run_attempt == 1 && github.event.before == 'f220a2297ff09f8c0579cad73df3545559196447' && github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 280
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0]
+    steps:
+      - name: Prepare one-time recipient
+        working-directory: ${{ runner.temp }}
+        run: |
+          umask 077
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj /CN=Input -keyout input.key -out input.pem 2>/dev/null
+          cat > recipient.pem <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEBzCCAm+gAwIBAgIUHWyrLi+9EqIpYmdVebooX0SLVHIwDQYJKoZIhvcNAQEL
+          BQAwEzERMA8GA1UEAwwIUmVjZWl2ZXIwHhcNMjYxMjE4MTIzMjIxWhcNMjYxMjIw
+          MTIzMjIxWjATMREwDwYDVQQDDAhSZWNlaXZlcjCCAaIwDQYJKoZIhvcNAQEBBQAD
+          ggGPADCCAYoCggGBAJsFIVPyAtT08qp5xlGtYiD6sqSEvP8TWcEjKYzhoWdwPHNM
+          S8Kv7Om9y6B35Hm/J0VHfQMtZ0fySAGiky0yMU5VZy/BKkZoTp1c1cHPv6c55s9c
+          IeZt5vGsvTkdRFyLDKABHEk2OQzLgVvSQr86HG3RW0TZaDnDc+iq58wjllVqiVkk
+          +ORF/Vy9ePyeLcSWdCzZ86qwVc4Sqd0iudYasx+4gPzUwU+nU+KgeM0C+nvsS/m+
+          fLMDymY/2pvkBn3YzfpIgnI4kIzBZJ44ZRyfgn9O/yFGB/HgJ1+kOZcWJJ+BmOsk
+          zp1WuUxFFd4VWnPiXIlZf7MbxLg31bx39srXAiUuK7xywGHWnqrcsOvjOPgZ4fS6
+          3BoxtX1WJxdTv2PXNkAsdma1EvKzVNXMQkjnfjqJnN+9COEivgjCXjNRH1GQEzM0
+          rsvOj883VU/gBA45kft1NlwmY36NucKT5EI6G+BLu22Hmx1r7yCFT0D3YDQuG52K
+          h7oehe0oABcsRLJ3nwIDAQABo1MwUTAdBgNVHQ4EFgQU7hKeG7Ihe5UirkBQLlsv
+          e3SBBeQwHwYDVR0jBBgwFoAU7hKeG7Ihe5UirkBQLlsve3SBBeQwDwYDVR0TAQH/
+          BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAQuOdahXAefBxF+qb/+jbsgoW/Gc2
+          eYTZBcyN98oeehdKDAihkpS1gFHhW5Bsq0SjAv9ZpWH19Gi+H5ZePCKzfApLWme7
+          j/0ZIk4cK0Yy8gMI7YyJm0WdwyZycszHdjBUpBdbQzRpzYKQ7Tv91M+rt/6/85SF
+          K/9+y4VO3WozlaZYIIEV9BpfQyZadbbzeVP2BHh5KA3igtsPdWiYfqktX/VkPPY3
+          xV/OQwj/U5vyhAyHXD4qWRFQ0uC0XmMzZac1L484oRSMQ7QeuGilDzDi7ZCCbhrw
+          T0aXAiAxHKP9RY2EpiiM94/vuQA5MyxaqPk+iDSgeh5N2iWItIWm6uiP3bErmU/t
+          W7uWZMISgBz5HlMdFd2SLA9ZXSe4XL9hGlK99H5ztIkeDaGnoqKoHpxa0Dae4Kun
+          wwRZwvjxgjBOeYeo2duKtpR7PR1rlgbQIHt0CHvgrEpunFxHcov7SM7uzO1vMyZx
+          +Uka6k36yI6U/tZo+opDwzvpDVNXcu776OI1
+          -----END CERTIFICATE-----
+          PEM
+          cat > worker.py <<'PY'
+          import json, base64, os, sys, concurrent.futures, urllib.request, urllib.error
+          from pathlib import Path
+          from zipfile import ZipFile
+          root=Path(os.environ['RUNNER_TEMP'])
+          data=json.loads((root/'jobs.json').read_bytes())
+          start,end=map(int,sys.argv[1:3])
+          def generate(i):
+              task=data[i]
+              assert len(task['prompt'])<2000 and task['size'] in ('1024x1024','1536x864','1536x768','1024x1536','3072x1024','2560x1440','2048x2048','1536x1536','2048x1024','1920x1088','2048x1152','1536x1024','1792x1792','1280x1280','2048x1536','2880x2880','3840x1280')
+              body=json.dumps(dict(model='gpt-image-2',quality='high',size=task['size'],prompt=task['prompt'],n=1,output_format='png')).encode()
+              request=urllib.request.Request('https://api.openai.com/v1/images/generations',data=body,headers={'Content-Type':'application/json','Authorization':'Bearer '+os.environ['OPENAI_API_KEY']})
+              try:
+                  with urllib.request.urlopen(request,timeout=1080) as response:
+                      res=json.load(response)
+                  png=base64.b64decode(res['data'][0]['b64_json'])
+                  assert png.startswith(b'\x89PNG')
+                  return png, res.get('usage',{})
+              except urllib.error.HTTPError as e:
+                  return None,e.code
+              except Exception:
+                  return None,0
+          report={}
+          assert os.environ['OPENAI_API_KEY']
+          with ZipFile(root/'batch.zip','w') as out, concurrent.futures.ThreadPoolExecutor(9) as pool:
+              jobs={pool.submit(generate,i):i for i in range(start,min(end,len(data)))}
+              for job in concurrent.futures.as_completed(jobs):
+                  i=jobs[job]
+                  image,usage=job.result()
+                  report[i]=usage
+                  if image: out.writestr(str(i)+'.png',image)
+                  print(i, 'ok' if image else usage,flush=True)
+              out.writestr('usage.json',json.dumps(report))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recipient-${{ matrix.shard }}
+          path: ${{ runner.temp }}/input.pem
+          retention-days: 1
+      - name: Receive encrypted job list
+        working-directory: ${{ runner.temp }}
+        run: |
+          for attempt in {1..160}; do
+            if curl -fsS "https://raw.githubusercontent.com/gh393872102/ye-ci-game/refs/heads/codex/sealed-paint-311218b5a/plates-${{ matrix.shard }}.cms?i=$attempt" -o jobs.cms 2>/dev/null; then break; fi
+            sleep 10
+          done
+          openssl cms -decrypt -binary -inform DER -in jobs.cms -inkey input.key -recip input.pem -out jobs.json
+          echo 'de36bbdc1f81c130a96f801ba0f38a5626322df22ef473e98aeea66a912ad4b3  jobs.json' | sha256sum --check --status
+
+      - name: Generate batch 0
+        if: matrix.shard == 0
+        working-directory: ${{ runner.temp }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python3 worker.py 0 2
+      - name: Seal batch 0
+        if: matrix.shard == 0
+        working-directory: ${{ runner.temp }}
+        run: openssl cms -encrypt -binary -aes-256-gcm -outform DER -in batch.zip -out out.cms recipient.pem
+      - uses: actions/upload-artifact@v4
+        if: matrix.shard == 0
+        with:
+          name: result-0
+          path: ${{ runner.temp }}/out.cms
+          compression-level: 0
+          retention-days: 2
